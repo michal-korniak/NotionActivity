@@ -50,7 +50,7 @@ export function Heatmap({ days, minimum, metric, range }: HeatmapProps) {
   const rangeDays = useMemo(() => days.filter((d) => d.date >= from && d.date <= to), [days, from, to]);
   const cell = Math.max(10, Math.min(20, Math.floor((width - 36) / 54) - 3));
 
-  // Up to about a year is one continuous strip; longer ranges get one strip per calendar year so they stay readable.
+  // Up to about a year is one continuous strip; longer ranges get one strip per calendar year so they stay readable, skipping years without data (e.g. before the selected watch).
   const segments = useMemo(() => {
     const bounds: { label: string; start: Date; end: Date }[] = [];
     if (daysBetween(from, to) <= 371) bounds.push({ label: '', start: range.start, end: range.end });
@@ -65,9 +65,9 @@ export function Heatmap({ days, minimum, metric, range }: HeatmapProps) {
         const month = firstOfMonth ? MONTHS[firstOfMonth.getMonth()]! : weeks.length === 0 && addDays(start, 14 - weekdayIndex(start)).getMonth() === start.getMonth() ? MONTHS[start.getMonth()]! : '';
         weeks.push({ month, cells: dates.map((d) => { const date = isoDate(d); return { date, inRange: date >= first && date <= last }; }) });
       }
-      return { label, weeks };
-    });
-  }, [range.start, range.end, from, to]);
+      return { label, weeks, hasData: rangeDays.some((d) => d.date >= first && d.date <= last) };
+    }).filter((segment, _, all) => all.length === 1 || segment.hasData);
+  }, [range.start, range.end, from, to, rangeDays]);
 
   const showTip = (event: MouseEvent<HTMLDivElement>) => {
     const target = (event.target as HTMLElement).closest<HTMLElement>('[data-date]');
@@ -95,7 +95,7 @@ export function Heatmap({ days, minimum, metric, range }: HeatmapProps) {
         {segments.map((segment) => (
           <div key={segment.label || 'range'} className="heat-segment">
             {segment.label && <div className="heat-year">{segment.label}</div>}
-            <div className="heatmap" style={{ gridTemplateRows: `16px repeat(7, ${cell}px)`, gridAutoColumns: `${cell}px` }} onMouseOver={showTip} onClick={showTip}>
+            <div className="heatmap" style={{ gridTemplateRows: `16px repeat(7, ${cell}px)`, gridTemplateColumns: '34px', gridAutoColumns: `${cell}px` }} onMouseOver={showTip} onClick={showTip}>
               <div className="m" />
               {WEEKDAYS.map((w, i) => <div key={w} className="w" style={{ lineHeight: `${cell}px` }}>{i % 2 === 0 ? w : ''}</div>)}
               {segment.weeks.map((week, wi) => [

@@ -176,7 +176,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
               <label>To<input type="date" value={custom.to} min={firstDate} max={today} onChange={(e) => e.target.value && setCustomTo(e.target.value)} /></label>
             </>
           )}
-          <label>Device<select value={devices.some((d) => d.name === device) ? device : ALL_DEVICES} onChange={(e) => setDevice(e.target.value)}><option value={ALL_DEVICES}>All devices</option>{devices.map((d) => <option key={d.name} value={d.name}>{d.name} ({d.from}–{d.to})</option>)}</select></label>
+          <label className="device-field">Device<select className="device" value={devices.some((d) => d.name === device) ? device : ALL_DEVICES} onChange={(e) => setDevice(e.target.value)}><option value={ALL_DEVICES}>All devices</option>{devices.map((d) => <option key={d.name} value={d.name}>{shortDevice(d.name)} ({d.from === d.to ? d.from : `${d.from}–${d.to}`})</option>)}</select></label>
           <label>Daily minimum: steps<select value={minimumSteps} onChange={(e) => setMinimumSteps(Number(e.target.value))}>{STEP_OPTIONS.map((v) => <option key={v} value={v}>{v ? fmt(v) : 'Off'}</option>)}</select></label>
           <span className="or">or</span>
           <label>calories<select value={minimumCalories} onChange={(e) => setMinimumCalories(Number(e.target.value))}>{CALORIE_OPTIONS.map((v) => <option key={v} value={v}>{v ? `${v} kcal` : 'Off'}</option>)}</select></label>
@@ -218,7 +218,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
               <Panel title="Top 10 days" hint={`by ${metric.unit}, selected period`}><TopDays days={view.days} metric={metric} /></Panel>
               <Panel title="Records" hint={`${metric.unit}, selected period`}><Records days={view.days} minimum={minimum} metric={metric} /></Panel>
             </div>
-            <Panel title="Devices" hint="selected period, all devices"><Devices days={inRange(source, view.period)} minimum={minimum} /></Panel>
+            <Panel title="Devices" hint="selected period and device"><Devices days={view.days} minimum={minimum} /></Panel>
           </>
         )}
       </main>
