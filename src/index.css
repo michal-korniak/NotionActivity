@@ -123,6 +123,9 @@ td.strong { font-weight: 700; }
 .panel select { font-size: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; background: var(--panel); color: var(--ink); }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .chart { position: relative; height: 290px; }
+/* Chart.js sizes the canvas from its container; without these a canvas drawn wide keeps its container wide when the window narrows. */
+.chart > canvas { max-width: 100%; }
+.grid2 > * { min-width: 0; }
 .chart.tall { height: 360px; }
 .chart.short { height: 210px; }
 .year-strip { display: grid; gap: 1px; margin-top: 12px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
@@ -145,10 +148,12 @@ td a:hover { text-decoration: underline; }
 
 .records { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .record { background: var(--panel); padding: 12px 14px; }
+.record:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .record .value { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 
 .heat-wrap { position: relative; }
-.heat-scroll { overflow-x: auto; }
+.heat-scroll { overflow-x: auto; display: flex; flex-direction: column; gap: 14px; }
+.heat-year { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
 .heatmap { display: grid; grid-auto-flow: column; gap: 3px; width: max-content; }
 .heatmap .m, .heatmap .w { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .heatmap .w { padding-right: 6px; width: 30px; }

@@ -79,6 +79,10 @@ export function reachedMinimum(day: ActivityDay, minimum: DailyMinimum): boolean
   return (minimum.steps > 0 && day.steps >= minimum.steps) || (minimum.calories > 0 && day.calories != null && day.calories >= minimum.calories);
 }
 
+export function hasMinimum(minimum: DailyMinimum): boolean {
+  return minimum.steps > 0 || minimum.calories > 0;
+}
+
 export function describeMinimum(minimum: DailyMinimum): string {
   const parts = [minimum.steps > 0 ? `${minimum.steps.toLocaleString('en-US')} steps` : '', minimum.calories > 0 ? `${minimum.calories} kcal` : ''].filter(Boolean);
   return parts.length ? parts.join(' or ') : 'off';

@@ -26,6 +26,6 @@ Everything switches between steps and calories, and can be filtered by period (i
 - Average, median, total, typical range (P25–P75), share of days at the minimum, streaks, weekdays vs weekends, with change vs the previous period
 - Daily chart with 7- and 30-day rolling averages
 - Calendar heatmap: green when the minimum was reached, orange when missed, with a tooltip per day
-- Percentiles (minimum, P5–P95, quartiles, maximum with its date, average) with a box plot and comparison to the previous period
+- Percentiles (P5–P95, quartiles, maximum with its date, average) with a box plot and comparison to the previous period
 - Average and median by day of week, distribution, year over year (median, average, share at the minimum, P25–P75), seasonality
 - Calories burned per 1,000 steps, top 10 days, records, devices

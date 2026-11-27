@@ -11,7 +11,6 @@ interface PercentilesProps {
 }
 
 const ROWS: { key: keyof Distribution; label: string; hint: string }[] = [
-  { key: 'min', label: 'Minimum', hint: 'lowest day' },
   { key: 'p5', label: 'P5', hint: '5% of days were below' },
   { key: 'p10', label: 'P10', hint: '10% of days were below' },
   { key: 'p25', label: 'P25 (Q1)', hint: 'a quarter of days were below' },
@@ -25,8 +24,8 @@ const ROWS: { key: keyof Distribution; label: string; hint: string }[] = [
 
 const value = (d: Distribution, key: keyof Distribution) => d[key];
 
-function extremeDay(days: ActivityDay[], metric: MetricInfo, highest: boolean): ActivityDay | null {
-  return daysWithMetric(days, metric.key).reduce<ActivityDay | null>((pick, d) => !pick || (highest ? metric.value(d) > metric.value(pick) : metric.value(d) < metric.value(pick)) ? d : pick, null);
+function highestDay(days: ActivityDay[], metric: MetricInfo): ActivityDay | null {
+  return daysWithMetric(days, metric.key).reduce<ActivityDay | null>((pick, d) => !pick || metric.value(d) > metric.value(pick) ? d : pick, null);
 }
 
 function ExtremeDate({ day }: { day: ActivityDay | null }) {
@@ -87,7 +86,7 @@ export function Percentiles({ days, previous, minimum, metric }: PercentilesProp
   const before = distributionOf(previous, metric);
   const secondary = distributionOf(days, other);
   if (!main) return null;
-  const extremes: Partial<Record<keyof Distribution, ActivityDay | null>> = { min: extremeDay(days, metric, false), max: extremeDay(days, metric, true) };
+  const extremes: Partial<Record<keyof Distribution, ActivityDay | null>> = { max: highestDay(days, metric) };
   return (
     <section className="panel">
       <div className="panel-head"><h2>Percentiles</h2><span className="muted small">{metric.unit}, selected period · box = middle half of days, whiskers = P5–P95, dot = average</span></div>

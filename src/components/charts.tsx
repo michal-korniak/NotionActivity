@@ -3,7 +3,7 @@ import type { ActivityDay, DailyMinimum } from '../types/activity';
 import { useChart } from '../hooks/useChart';
 import { fmt, fmtDate, fmtK, fmtPct, MONTHS, parseDate, shortDevice, WEEKDAYS, weekdayIndex } from '../lib/format';
 import { daysWithMetric, type MetricInfo } from '../lib/metric';
-import { average, groupBy, median, percentile, reachedMinimum, rollingAverage, sum } from '../lib/stats';
+import { average, groupBy, hasMinimum, median, percentile, reachedMinimum, rollingAverage, sum } from '../lib/stats';
 
 export interface ChartColors {
   ink: string;
@@ -77,7 +77,7 @@ function dayTooltip(days: ActivityDay[], minimum: DailyMinimum) {
     tipLine(tip, fmtDate(day.date));
     tipLine(tip, ` steps${day.calories != null ? ` · ${fmt(day.calories)} kcal` : ''}`, undefined, fmt(day.steps));
     const reached = reachedMinimum(day, minimum);
-    tipLine(tip, reached ? 'Daily minimum reached' : 'Daily minimum missed', reached ? 'ok' : 'miss');
+    if (hasMinimum(minimum)) tipLine(tip, reached ? 'Daily minimum reached' : 'Daily minimum missed', reached ? 'ok' : 'miss');
     if (day.note) tipLine(tip, day.note);
     tipLine(tip, shortDevice(day.device)).style.opacity = '0.7';
     const value = chart.data.datasets[0]?.data[point.dataIndex];
@@ -103,7 +103,7 @@ export function DailyChart({ days: rawDays, allDays, minimum, metric, colors: c 
     const long = days.length > 400;
     const labels = days.map((d) => d.date);
     const daily = asBars
-      ? { type: 'bar' as const, label: metric.label, data: days.map((d) => v(d)), backgroundColor: days.map((d) => reachedMinimum(d, minimum) ? alpha(c.accent, 0.8) : alpha(c.miss, 0.85)), borderRadius: 2, order: 3 }
+      ? { type: 'bar' as const, label: metric.label, data: days.map((d) => v(d)), backgroundColor: days.map((d) => !hasMinimum(minimum) || reachedMinimum(d, minimum) ? alpha(c.accent, 0.8) : alpha(c.miss, 0.85)), borderRadius: 2, order: 3 }
       : { type: 'line' as const, label: metric.label, data: days.map((d) => v(d)), borderColor: alpha(c.muted, 0.35), borderWidth: 1, pointRadius: 0, order: 3 };
     const datasets = [daily, { type: 'line' as const, label: '7-day average', data: rollingAverage(days, valueByDate, 7), borderColor: c.accent, borderWidth: 2.5, pointRadius: 0, order: 1 }, ...(asBars ? [] : [{ type: 'line' as const, label: '30-day average', data: rollingAverage(days, valueByDate, 30), borderColor: c.ink, borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, order: 2 }]), ...minimumLine(labels, minimum, metric, c)];
     return { type: 'bar', data: { labels, datasets }, options: { ...baseOptions, plugins: { legend: legend(c), tooltip: { enabled: false, external: dayTooltip(days, minimum) } }, scales: { x: xScale(c, { ticks: { color: c.muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, callback: function (this: Scale, value: string | number) { const d = parseDate(String(this.getLabelForValue(Number(value)))); return long ? `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` : `${d.getDate()} ${MONTHS[d.getMonth()]}`; } } }), y: yScale(c) } } } as ChartConfiguration;
@@ -136,7 +136,7 @@ export function HistogramChart({ days: rawDays, minimum, metric, colors: c }: Ch
     for (const v of values) buckets[Math.min(Math.floor(v / size), top - 1)]!++;
     const label = (v: number) => metric.key === 'steps' ? `${v / 1000}k` : String(v);
     const labels = buckets.map((_, i) => i === top - 1 ? `${label(i * size)}+` : `${label(i * size)}–${label((i + 1) * size)}`);
-    return { type: 'bar', data: { labels, datasets: [{ label: 'Days', data: buckets, backgroundColor: buckets.map((_, i) => threshold > 0 && (i + 1) * size > threshold ? c.accent : alpha(c.muted, 0.35)), borderRadius: 4 }] }, options: { ...baseOptions, plugins: { legend: legend(c, false), tooltip: tooltip({ label: (item: TooltipItem<'bar'>) => ` ${item.parsed.y} days (${fmtPct((item.parsed.y ?? 0) / values.length)})` }) }, scales: { x: xScale(c, { ticks: { color: c.muted, maxRotation: 0, autoSkip: true } }), y: yScale(c, { ticks: { color: c.muted, precision: 0, maxTicksLimit: 6 } }) } } } as ChartConfiguration;
+    return { type: 'bar', data: { labels, datasets: [{ label: 'Days', data: buckets, backgroundColor: buckets.map((_, i) => threshold <= 0 || (i + 1) * size > threshold ? c.accent : alpha(c.muted, 0.35)), borderRadius: 4 }] }, options: { ...baseOptions, plugins: { legend: legend(c, false), tooltip: tooltip({ label: (item: TooltipItem<'bar'>) => ` ${item.parsed.y} days (${fmtPct((item.parsed.y ?? 0) / values.length)})` }) }, scales: { x: xScale(c, { ticks: { color: c.muted, maxRotation: 0, autoSkip: true } }), y: yScale(c, { ticks: { color: c.muted, precision: 0, maxTicksLimit: 6 } }) } } } as ChartConfiguration;
   }, [rawDays, minimum, metric, c]);
   return <div className="chart"><canvas ref={ref} role="img" aria-label={`Number of days per ${metric.unit} range`} /></div>;
 }
@@ -173,9 +173,14 @@ export function YearlyChart({ days: rawDays, minimum, metric, colors: c }: Chart
         {years.map((y) => (
           <div key={y.year}>
             <div className="ys-year">{y.year}</div>
-            <div className="ys-main" title="Share of days at the daily minimum">{fmtPct(y.reached)}</div>
-            <div className="ys-sub">at minimum</div>
-            <div className="ys-sub" title="Typical range (P25–P75)">{fmtK(y.p25)}–{fmtK(y.p75)}</div>
+            {hasMinimum(minimum) ? <>
+              <div className="ys-main" title="Share of days at the daily minimum">{fmtPct(y.reached)}</div>
+              <div className="ys-sub">at minimum</div>
+              <div className="ys-sub" title="Typical range (P25–P75)">{fmtK(y.p25)}–{fmtK(y.p75)}</div>
+            </> : <>
+              <div className="ys-main" title="Typical range (P25–P75)">{fmtK(y.p25)}–{fmtK(y.p75)}</div>
+              <div className="ys-sub">typical range</div>
+            </>}
             <div className="ys-sub">{fmt(y.days)} days</div>
           </div>
         ))}

@@ -6,7 +6,7 @@ import type { Theme } from '../hooks/useTheme';
 import { usePref } from '../hooks/usePref';
 import { fmt, fmtDate, fmtK, fmtPct, isoDate, monthName, shortDevice } from '../lib/format';
 import { daysWithMetric, METRICS, type Metric, type MetricInfo } from '../lib/metric';
-import { average, computeStats, describeMinimum, groupBy, inRange, median, reachedMinimum, resolvePeriod, streaks, sum, weekStart, type PeriodKey, type PeriodStats } from '../lib/stats';
+import { average, computeStats, describeMinimum, groupBy, hasMinimum, inRange, median, reachedMinimum, resolvePeriod, streaks, sum, weekStart, type PeriodKey, type PeriodStats } from '../lib/stats';
 import { DailyChart, HistogramChart, readChartColors, SeasonChart, WeekdayChart, YearlyChart, type ChartColors } from './charts';
 import { Heatmap } from './Heatmap';
 import { Percentiles } from './Percentiles';
@@ -22,12 +22,17 @@ const ALL_DEVICES = 'all';
 const STEP_OPTIONS =[0, ...Array.from({ length: 15 }, (_, i) => (i + 2) * 1000)];
 const CALORIE_OPTIONS = [0, ...Array.from({ length: 15 }, (_, i) => (i + 2) * 50)];
 
-function Delta({ now, before, points, compact }: { now: number; before: number | null | undefined; points?: boolean; compact?: boolean }) {
+function Delta({ now, before, points, compact, range }: { now: number; before: number | null | undefined; points?: boolean; compact?: boolean; range?: { start: Date; end: Date } | null }) {
   if (before == null || Number.isNaN(before) || Number.isNaN(now) || (!points && before === 0)) return null;
   const change = points ? (now - before) * 100 : (now / before - 1) * 100;
-  const suffix = compact ? '' : ' vs previous period';
+  const suffix = compact ? '' : ` vs previous period${range ? ` (${formatRange(range)})` : ''}`;
   if (Math.abs(change) < 0.5) return <span>no change{suffix}</span>;
   return <span><span className={change > 0 ? 'up' : 'down'}>{change > 0 ? '▲' : '▼'} {Math.abs(change).toFixed(0)}{points ? ' pp' : '%'}</span>{suffix}</span>;
+}
+
+function formatRange({ start, end }: { start: Date; end: Date }): string {
+  const short = (d: Date, withYear: boolean) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) });
+  return `${short(start, start.getFullYear() !== end.getFullYear())} – ${short(end, true)}`;
 }
 
 function Kpi({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
@@ -54,7 +59,7 @@ function Records({ days: rawDays, minimum, metric }: { days: ActivityDay[]; mini
     ['Best week (Mon–Sun)', `${fmt(bestWeek.total)} ${metric.unit}`, `week of ${fmtDate(bestWeek.key)}`],
     ['Best month (median day)', fmt(bestMonth.median), monthName(bestMonth.key)],
     ['Quietest month (median day)', fmt(worstMonth.median), monthName(worstMonth.key)],
-    ['Longest streak at minimum', `${longest.length} days`, longest.start ? `${fmtDate(longest.start)} → ${fmtDate(longest.end!)}` : 'not reached yet'],
+    ...(hasMinimum(minimum) ? [['Longest streak at minimum', `${longest.length} days`, longest.start ? `${fmtDate(longest.start)} → ${fmtDate(longest.end!)}` : 'not reached yet'] as [string, string, string]] : []),
     [`Total ${metric.unit}`, fmtK(sum(days.map((d) => v(d)))), `${fmt(days.length)} days from ${fmtDate(days[0]!.date)}`],
   ];
   return <div className="records">{items.map(([label, value, sub]) => <div key={label} className="record"><div className="label">{label}</div><div className="value">{value}</div><div className="sub">{sub}</div></div>)}</div>;
@@ -65,8 +70,8 @@ function Devices({ days, minimum }: { days: ActivityDay[]; minimum: DailyMinimum
   return (
     <div className="scroll">
       <table>
-        <thead><tr><th>Device</th><th>From</th><th>To</th><th className="num">Days</th><th className="num">Median steps</th><th className="num">Avg steps</th><th className="num">Median kcal</th><th className="num">Avg kcal</th><th className="num">Minimum reached</th></tr></thead>
-        <tbody>{devices.map((d) => <tr key={d.device}><td>{d.device}</td><td className="nowrap">{fmtDate(d.from)}</td><td className="nowrap">{fmtDate(d.to)}</td><td className="num">{fmt(d.days)}</td><td className="num">{fmt(d.medianSteps)}</td><td className="num">{fmt(d.meanSteps)}</td><td className="num">{fmt(d.medianCalories)}</td><td className="num">{fmt(d.meanCalories)}</td><td className="num">{fmtPct(d.reached)}</td></tr>)}</tbody>
+        <thead><tr><th>Device</th><th>From</th><th>To</th><th className="num">Days</th><th className="num">Median steps</th><th className="num">Avg steps</th><th className="num">Median kcal</th><th className="num">Avg kcal</th>{hasMinimum(minimum) && <th className="num">Minimum reached</th>}</tr></thead>
+        <tbody>{devices.map((d) => <tr key={d.device}><td>{d.device}</td><td className="nowrap">{fmtDate(d.from)}</td><td className="nowrap">{fmtDate(d.to)}</td><td className="num">{fmt(d.days)}</td><td className="num">{fmt(d.medianSteps)}</td><td className="num">{fmt(d.meanSteps)}</td><td className="num">{fmt(d.medianCalories)}</td><td className="num">{fmt(d.meanCalories)}</td>{hasMinimum(minimum) && <td className="num">{fmtPct(d.reached)}</td>}</tr>)}</tbody>
       </table>
     </div>
   );
@@ -88,7 +93,7 @@ function Finding({ stats, previous, label, minimum, metric }: { stats: PeriodSta
   const change = previous && !Number.isNaN(previous.average) ? (stats.average / previous.average - 1) * 100 : null;
   return (
     <p className="finding">
-      In {label} you averaged <b>{fmt(stats.average)} {metric.unit}</b> a day (median {fmt(stats.median)}){change !== null && <>, {change >= 0 ? 'up' : 'down'} {Math.abs(change).toFixed(0)}% on the period before</>}, and you reached the daily minimum ({describeMinimum(minimum)}) on <b>{fmtPct(stats.reached / stats.days)}</b> of days.
+      In {label} you averaged <b>{fmt(stats.average)} {metric.unit}</b> a day (median {fmt(stats.median)}){change !== null && <>, {change >= 0 ? 'up' : 'down'} {Math.abs(change).toFixed(0)}% on the period before</>}{hasMinimum(minimum) ? <>, and you reached the daily minimum ({describeMinimum(minimum)}) on <b>{fmtPct(stats.reached / stats.days)}</b> of days</> : ''}.
       {stats.best && <> Best day: <b>{fmtDate(stats.best.date)}</b>, {fmt(metric.value(stats.best))} {metric.unit}{stats.best.note ? ` (${stats.best.note})` : ''}.</>}
     </p>
   );
@@ -104,7 +109,6 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
   const [minimumCalories, setMinimumCalories] = usePref<number>('minimum-calories', 300);
   const [customFrom, setCustomFrom] = usePref<string>('custom-from', '');
   const [customTo, setCustomTo] = usePref<string>('custom-to', '');
-  const [heatYear, setHeatYear] = useState<string>('');
   const [colors, setColors] = useState<ChartColors>(readChartColors);
 
   // The theme class is toggled in an effect of the parent, which runs after this component's effects; waiting a frame reads the new colors.
@@ -128,7 +132,6 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
     if (key === 'custom') { setCustomFrom(''); setCustomTo(''); }
     setPeriodKey(key);
   };
-  const year = years.includes(heatYear) ? heatYear : years[0] ?? '';
 
   const view = useMemo(() => {
     if (!all.length) return null;
@@ -158,7 +161,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
             </div>
             <div className="hero-label">Average {metric.unit} per day, {view?.period.label ?? '—'}</div>
             <div className="hero-value">{fmt(stats?.average)}</div>
-            <div className="hero-sub">{stats ? <Delta now={stats.average} before={previous?.average} /> : ' '}</div>
+            <div className="hero-sub">{stats ? <Delta now={stats.average} before={previous?.average} range={view?.period.previous} /> : ' '}</div>
             <div className="hero-sub small">{loading ?? (data ? `Updated ${new Date(data.fetchedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · ${fmt(source.length)} days` : '')}</div>
           </div>
         </div>
@@ -187,9 +190,9 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
             <section className="kpis">
               <Kpi label={`Median day (${metric.unit})`} value={fmt(stats.median)}><Delta now={stats.median} before={previous?.median} /></Kpi>
               <Kpi label={`Total ${metric.unit}`} value={fmtK(stats.total)}>{fmt(stats.days)} days{previous ? <> · <Delta now={stats.total} before={previous.total} /></> : ''}</Kpi>
-              <Kpi label="Daily minimum reached" value={fmtPct(stats.reached / stats.days)}>{fmt(stats.reached)} of {fmt(stats.days)} days · <Delta now={stats.reached / stats.days} before={previous ? previous.reached / previous.days : null} points /></Kpi>
-              <Kpi label="Current streak" value={`${view.current.length} ${view.current.length === 1 ? 'day' : 'days'}`}>longest in period: {view.periodLongest.length} days{view.previousLongest ? `, before: ${view.previousLongest.length}` : ''}</Kpi>
-              <Kpi label="Best day" value={stats.best ? `${fmt(metric.value(stats.best))}` : '—'}>{stats.best ? `${fmtDate(stats.best.date)}${stats.best.note ? ` · ${stats.best.note}` : ''}` : ''}{previous?.best ? <> · <Delta now={metric.value(stats.best!)} before={metric.value(previous.best)} compact /></> : ''}</Kpi>
+              {hasMinimum(minimum) ? <><Kpi label="Daily minimum reached" value={fmtPct(stats.reached / stats.days)}>{fmt(stats.reached)} of {fmt(stats.days)} days · <Delta now={stats.reached / stats.days} before={previous ? previous.reached / previous.days : null} points /></Kpi>
+              <Kpi label="Current streak" value={`${view.current.length} ${view.current.length === 1 ? 'day' : 'days'}`}>longest in period: {view.periodLongest.length} days{view.previousLongest ? `, before: ${view.previousLongest.length}` : ''}</Kpi></> : <><Kpi label="Daily minimum" value="Off">pick steps or kcal above to track it</Kpi><Kpi label="Days with data" value={fmt(stats.days)}>in the selected period</Kpi></>}
+              <Kpi label="Best day" value={stats.best ? `${fmt(metric.value(stats.best))}` : '—'}>{stats.best ? `${fmtDate(stats.best.date)}${stats.best.note ? ` · ${stats.best.note}` : ''}` : ''}</Kpi>
               <Kpi label="Weekdays / weekends" value={`${fmtK(stats.weekdayAverage)} / ${fmtK(stats.weekendAverage)}`}>average {metric.unit}{previous ? <> · <Delta now={stats.weekdayAverage} before={previous.weekdayAverage} compact /> / <Delta now={stats.weekendAverage} before={previous.weekendAverage} compact /></> : ', Mon–Fri / Sat–Sun'}</Kpi>
               <Kpi label="Typical range (P25–P75)" value={`${fmtK(stats.p25)}–${fmtK(stats.p75)}`}>{previous ? `before: ${fmtK(previous.p25)}–${fmtK(previous.p75)}` : `middle half of days, ${metric.unit}`}</Kpi>
               {isSteps
@@ -199,7 +202,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
 
             <Panel title={`Daily ${metric.unit}`} hint={view.days.length <= 120 ? 'green bars reached the daily minimum, orange missed it' : 'daily values with 7-day and 30-day rolling averages'}><DailyChart days={view.days} allDays={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
 
-            <Heatmap days={all} minimum={minimum} metric={metric} years={years} year={year} onYearChange={setHeatYear} />
+            <Heatmap days={all} minimum={minimum} metric={metric} range={view.period} />
 
             <Percentiles days={view.days} previous={view.previousDays} minimum={minimum} metric={metric} />
 
