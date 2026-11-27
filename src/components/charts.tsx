@@ -183,25 +183,23 @@ interface YearSummary {
   median: number;
   p25: number;
   p75: number;
-  reached: number;
   days: number;
   total: number;
 }
 
-function summarizeYears(rawDays: ActivityDay[], minimum: DailyMinimum, metric: MetricInfo): YearSummary[] {
-  return [...groupBy(daysWithMetric(rawDays, metric.key), (d) => d.date.slice(0, 4))].map(([year, group]) => { const values = group.map((d) => metric.value(d)); return { year, mean: average(values), median: median(values), p25: percentile(values, 0.25), p75: percentile(values, 0.75), reached: group.filter((d) => reachedMinimum(d, minimum)).length / group.length, days: group.length, total: sum(values) }; });
+function summarizeYears(rawDays: ActivityDay[], metric: MetricInfo): YearSummary[] {
+  return [...groupBy(daysWithMetric(rawDays, metric.key), (d) => d.date.slice(0, 4))].map(([year, group]) => { const values = group.map((d) => metric.value(d)); return { year, mean: average(values), median: median(values), p25: percentile(values, 0.25), p75: percentile(values, 0.75), days: group.length, total: sum(values) }; });
 }
 
-export function YearlyChart({ days: rawDays, minimum, metric, colors: c }: ChartProps) {
-  const years = summarizeYears(rawDays, minimum, metric);
+export function YearlyChart({ days: rawDays, metric, colors: c }: Omit<ChartProps, 'minimum'>) {
+  const years = summarizeYears(rawDays, metric);
   const ref = useChart(() => {
     const labels = years.map((y) => y.year);
     return { type: 'bar', data: { labels, datasets: [
       { type: 'bar', label: 'Median', data: years.map((y) => Math.round(y.median)), backgroundColor: c.accent, borderRadius: 4, order: 2 },
       { type: 'bar', label: 'Average', data: years.map((y) => Math.round(y.mean)), backgroundColor: alpha(c.accent, 0.35), borderRadius: 4, order: 2 },
-      ...minimumLine(labels, minimum, metric, c),
-    ] }, options: { ...baseOptions, plugins: { legend: legend(c), tooltip: tooltip({ label: (item: TooltipItem<'bar'>) => ` ${item.dataset.label}: ${fmt(item.parsed.y)} ${metric.unit}`, afterBody: (items: TooltipItem<'bar'>[]) => { const y = years[items[0]?.dataIndex ?? 0]; return y ? [`Typical range (P25–P75): ${fmt(y.p25)}–${fmt(y.p75)}`, `Minimum reached on ${fmtPct(y.reached)} of ${fmt(y.days)} days`, `${fmtK(y.total)} ${metric.unit} in total`] : []; } }) }, scales: { x: xScale(c), y: yScale(c) } } } as ChartConfiguration;
-  }, [rawDays, minimum, metric, c]);
+    ] }, options: { ...baseOptions, plugins: { legend: legend(c), tooltip: tooltip({ label: (item: TooltipItem<'bar'>) => ` ${item.dataset.label}: ${fmt(item.parsed.y)} ${metric.unit}`, afterBody: (items: TooltipItem<'bar'>[]) => { const y = years[items[0]?.dataIndex ?? 0]; return y ? [`Typical range (P25–P75): ${fmt(y.p25)}–${fmt(y.p75)}`, `${fmt(y.days)} days`, `${fmtK(y.total)} ${metric.unit} in total`] : []; } }) }, scales: { x: xScale(c), y: yScale(c) } } } as ChartConfiguration;
+  }, [rawDays, metric, c]);
   return (
     <>
       <div className="chart short"><canvas ref={ref} role="img" aria-label={`Median and average ${metric.unit} per year`} /></div>
@@ -209,14 +207,8 @@ export function YearlyChart({ days: rawDays, minimum, metric, colors: c }: Chart
         {years.map((y) => (
           <div key={y.year}>
             <div className="ys-year">{y.year}</div>
-            {hasMinimum(minimum) ? <>
-              <div className="ys-main" title="Share of days at the daily minimum">{fmtPct(y.reached)}</div>
-              <div className="ys-sub">at minimum</div>
-              <div className="ys-sub" title="Typical range (P25–P75)">{fmtK(y.p25)}–{fmtK(y.p75)}</div>
-            </> : <>
-              <div className="ys-main" title="Typical range (P25–P75)">{fmtK(y.p25)}–{fmtK(y.p75)}</div>
-              <div className="ys-sub">typical range</div>
-            </>}
+            <div className="ys-main" title="Typical range (P25–P75)">{fmtK(y.p25)}–{fmtK(y.p75)}</div>
+            <div className="ys-sub">typical range</div>
             <div className="ys-sub">{fmt(y.days)} days</div>
           </div>
         ))}

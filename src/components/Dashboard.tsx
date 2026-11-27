@@ -216,7 +216,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
               <Panel title="How your days are distributed" hint={`days per ${fmt(metric.bucket)}-${metric.unit} range`}><HistogramChart days={view.days} minimum={minimum} metric={metric} colors={colors} /></Panel>
             </div>
             <div className="grid2">
-              <Panel title="Year over year" hint={`median and average ${metric.unit} per day`}><YearlyChart days={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
+              <Panel title="Year over year" hint={`median and average ${metric.unit} per day`}><YearlyChart days={all} metric={metric} colors={colors} /></Panel>
               <Panel title="Seasonality" hint={`average ${metric.unit} by month, log scale`}><SeasonChart days={all} minimum={minimum} metric={metric} colors={colors} highlightYear={String(view.period.end.getFullYear())} /></Panel>
             </div>
             <div className="grid2">
