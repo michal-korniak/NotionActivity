@@ -21,11 +21,11 @@ The database needs `Data` (date) and `Kroki` (number); `Kalorie` (number), `Urz�
 
 ## What it shows
 
-Everything switches between steps and calories, and can be filtered by period and device. A day reaches the daily minimum when it has at least the chosen steps **or** calories (default 6,000 steps or 300 kcal).
+Everything switches between steps and calories, and can be filtered by period (including a custom date range) and device; until a device is picked it shows the one used on the most recent day. Settings, the token and the cached data stay in the browser's localStorage. A day reaches the daily minimum when it has at least the chosen steps **or** calories (default 6,000 steps or 300 kcal).
 
 - Average, median, total, typical range (P25–P75), share of days at the minimum, streaks, weekdays vs weekends, with change vs the previous period
 - Daily chart with 7- and 30-day rolling averages
 - Calendar heatmap: green when the minimum was reached, orange when missed, with a tooltip per day
 - Percentiles (minimum, P5–P95, quartiles, maximum with its date, average) with a box plot and comparison to the previous period
-- Average and median by day of week, distribution, monthly average and median, year over year (median, average, P25–P75), seasonality
+- Average and median by day of week, distribution, year over year (median, average, share at the minimum, P25–P75), seasonality
 - Steps vs calories correlation, top 10 days, records, devices

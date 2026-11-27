@@ -7,7 +7,6 @@ import { usePref } from '../hooks/usePref';
 import { fmt, fmtDate, fmtK, fmtPct, isoDate, monthName, shortDevice } from '../lib/format';
 import { daysWithMetric, METRICS, type Metric, type MetricInfo } from '../lib/metric';
 import { average, computeStats, describeMinimum, groupBy, inRange, median, reachedMinimum, resolvePeriod, streaks, sum, weekStart, type PeriodKey, type PeriodStats } from '../lib/stats';
-import { MonthTable } from './MonthTable';
 import { DailyChart, HistogramChart, readChartColors, ScatterChart, SeasonChart, WeekdayChart, YearlyChart, type ChartColors } from './charts';
 import { Heatmap } from './Heatmap';
 import { Percentiles } from './Percentiles';
@@ -18,7 +17,9 @@ interface DashboardProps {
   onToggleTheme: () => void;
 }
 
-const STEP_OPTIONS = [0, ...Array.from({ length: 15 }, (_, i) => (i + 2) * 1000)];
+const LATEST_DEVICE = 'latest';
+const ALL_DEVICES = 'all';
+const STEP_OPTIONS =[0, ...Array.from({ length: 15 }, (_, i) => (i + 2) * 1000)];
 const CALORIE_OPTIONS = [0, ...Array.from({ length: 15 }, (_, i) => (i + 2) * 50)];
 
 function Delta({ now, before, points, compact }: { now: number; before: number | null | undefined; points?: boolean; compact?: boolean }) {
@@ -97,7 +98,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
   const { data, loading, error, refresh, disconnect } = controller;
   const source = data?.days ?? [];
   const [periodKey, setPeriodKey] = usePref<string>('period', 'last365');
-  const [device, setDevice] = usePref<string>('device', '');
+  const [devicePref, setDevice] = usePref<string>('device-choice', LATEST_DEVICE);
   const [metricKey, setMetricKey] = usePref<string>('metric', 'steps');
   const [minimumSteps, setMinimumSteps] = usePref<number>('minimum-steps', 6000);
   const [minimumCalories, setMinimumCalories] = usePref<number>('minimum-calories', 300);
@@ -113,7 +114,9 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
   const metric = METRICS[(metricKey in METRICS ? metricKey : 'steps') as Metric];
   const minimum = useMemo<DailyMinimum>(() => ({ steps: minimumSteps, calories: minimumCalories }), [minimumSteps, minimumCalories]);
   const devices = useMemo(() => [...groupBy(source, (d) => d.device ?? 'Unknown')].map(([name, group]) => ({ name, from: group[0]!.date.slice(0, 4), to: group[group.length - 1]!.date.slice(0, 4) })), [source]);
-  const all = useMemo(() => device && devices.some((d) => d.name === device) ? source.filter((d) => (d.device ?? 'Unknown') === device) : source, [source, device, devices]);
+  // Until a device is picked, the dashboard shows the watch in use now (the device of the most recent day).
+  const device = devicePref === LATEST_DEVICE ? (source[source.length - 1]?.device ?? 'Unknown') : devicePref;
+  const all = useMemo(() => device !== ALL_DEVICES && devices.some((d) => d.name === device) ? source.filter((d) => (d.device ?? 'Unknown') === device) : source, [source, device, devices]);
   // Periods come from all data, not the selected device, so switching devices keeps the same dates (a device with no days in them just shows no data).
   const years = useMemo(() => [...new Set(source.map((d) => d.date.slice(0, 4)))].sort().reverse(), [source]);
   const periodOptions: [string, string][] = [['last30', 'Last 30 days'], ['last90', 'Last 90 days'], ['last365', 'Last 365 days'], ['ytd', 'This year'], ...years.map((y): [string, string] => [`y${y}`, y]), ['all', 'All time'], ['custom', 'Custom range…']];
@@ -171,7 +174,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
               <label>To<input type="date" value={custom.to} min={firstDate} max={today} onChange={(e) => e.target.value && setCustomTo(e.target.value)} /></label>
             </>
           )}
-          <label>Device<select value={device} onChange={(e) => setDevice(e.target.value)}><option value="">All devices</option>{devices.map((d) => <option key={d.name} value={d.name}>{d.name} ({d.from}–{d.to})</option>)}</select></label>
+          <label>Device<select value={devices.some((d) => d.name === device) ? device : ALL_DEVICES} onChange={(e) => setDevice(e.target.value)}><option value={ALL_DEVICES}>All devices</option>{devices.map((d) => <option key={d.name} value={d.name}>{d.name} ({d.from}–{d.to})</option>)}</select></label>
           <label>Daily minimum: steps<select value={minimumSteps} onChange={(e) => setMinimumSteps(Number(e.target.value))}>{STEP_OPTIONS.map((v) => <option key={v} value={v}>{v ? fmt(v) : 'Off'}</option>)}</select></label>
           <span className="or">or</span>
           <label>calories<select value={minimumCalories} onChange={(e) => setMinimumCalories(Number(e.target.value))}>{CALORIE_OPTIONS.map((v) => <option key={v} value={v}>{v ? `${v} kcal` : 'Off'}</option>)}</select></label>
@@ -205,7 +208,6 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
               <Panel title="By day of week" hint={`average and median ${metric.unit}, selected period`}><WeekdayChart days={view.days} minimum={minimum} metric={metric} colors={colors} /></Panel>
               <Panel title="How your days are distributed" hint={`days per ${fmt(metric.bucket)}-${metric.unit} range`}><HistogramChart days={view.days} minimum={minimum} metric={metric} colors={colors} /></Panel>
             </div>
-            <MonthTable days={all} minimum={minimum} metric={metric} />
             <div className="grid2">
               <Panel title="Year over year" hint={`median and average ${metric.unit} per day`}><YearlyChart days={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
               <Panel title="Seasonality" hint={`average ${metric.unit} by month, log scale`}><SeasonChart days={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
