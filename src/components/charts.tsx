@@ -1,7 +1,7 @@
-import { Chart, type ChartConfiguration, type Scale, type TooltipItem } from 'chart.js';
+import { Chart, type ChartConfiguration, type Scale, type TooltipItem, type TooltipModel } from 'chart.js';
 import type { ActivityDay, DailyMinimum } from '../types/activity';
 import { useChart } from '../hooks/useChart';
-import { fmt, fmtDate, fmtK, fmtPct, MONTHS, parseDate, WEEKDAYS, weekdayIndex } from '../lib/format';
+import { fmt, fmtDate, fmtK, fmtPct, MONTHS, parseDate, shortDevice, WEEKDAYS, weekdayIndex } from '../lib/format';
 import { daysWithMetric, type MetricInfo } from '../lib/metric';
 import { average, groupBy, median, percentile, reachedMinimum, regression, rollingAverage, sum } from '../lib/stats';
 
@@ -54,6 +54,39 @@ function minimumLine(labels: unknown[], minimum: DailyMinimum, metric: MetricInf
   return threshold > 0 ? [{ type: 'line' as const, label: `Minimum (${fmt(threshold)} ${metric.unit})`, data: labels.map(() => threshold), borderColor: c.warm, borderWidth: 1.5, borderDash: [2, 3], pointRadius: 0, order: 0 }] : [];
 }
 
+function tipLine(parent: HTMLElement, text: string, className?: string, bold?: string): HTMLElement {
+  const line = document.createElement('div');
+  if (className) line.className = className;
+  if (bold) { const b = document.createElement('b'); b.textContent = bold; line.append(b); }
+  line.append(text);
+  parent.append(line);
+  return line;
+}
+
+// Renders the same tooltip as the calendar heatmap instead of Chart.js's canvas one.
+function dayTooltip(days: ActivityDay[], minimum: DailyMinimum) {
+  return ({ chart, tooltip }: { chart: Chart; tooltip: TooltipModel<'bar'> }) => {
+    const host = chart.canvas.parentElement;
+    if (!host) return;
+    let tip = host.querySelector<HTMLDivElement>(':scope > .heat-tip');
+    const point = tooltip.dataPoints?.[0];
+    const day = point ? days[point.dataIndex] : undefined;
+    if (tooltip.opacity === 0 || !point || !day) { tip?.remove(); return; }
+    if (!tip) { tip = document.createElement('div'); tip.className = 'heat-tip'; tip.setAttribute('role', 'tooltip'); host.append(tip); }
+    tip.replaceChildren();
+    tipLine(tip, fmtDate(day.date));
+    tipLine(tip, ` steps${day.calories != null ? ` · ${fmt(day.calories)} kcal` : ''}`, undefined, fmt(day.steps));
+    const reached = reachedMinimum(day, minimum);
+    tipLine(tip, reached ? 'Daily minimum reached' : 'Daily minimum missed', reached ? 'ok' : 'miss');
+    if (day.note) tipLine(tip, day.note);
+    tipLine(tip, shortDevice(day.device)).style.opacity = '0.7';
+    const value = chart.data.datasets[0]?.data[point.dataIndex];
+    const y = chart.scales.y?.getPixelForValue(typeof value === 'number' ? value : 0) ?? tooltip.caretY;
+    tip.style.left = `${Math.min(Math.max(tooltip.caretX, 90), host.clientWidth - 90)}px`;
+    tip.style.top = `${Math.max(y, chart.chartArea.top)}px`;
+  };
+}
+
 interface ChartProps {
   days: ActivityDay[];
   minimum: DailyMinimum;
@@ -73,7 +106,7 @@ export function DailyChart({ days: rawDays, allDays, minimum, metric, colors: c 
       ? { type: 'bar' as const, label: metric.label, data: days.map((d) => v(d)), backgroundColor: days.map((d) => reachedMinimum(d, minimum) ? alpha(c.accent, 0.8) : alpha(c.miss, 0.85)), borderRadius: 2, order: 3 }
       : { type: 'line' as const, label: metric.label, data: days.map((d) => v(d)), borderColor: alpha(c.muted, 0.35), borderWidth: 1, pointRadius: 0, order: 3 };
     const datasets = [daily, { type: 'line' as const, label: '7-day average', data: rollingAverage(days, valueByDate, 7), borderColor: c.accent, borderWidth: 2.5, pointRadius: 0, order: 1 }, ...(asBars ? [] : [{ type: 'line' as const, label: '30-day average', data: rollingAverage(days, valueByDate, 30), borderColor: c.ink, borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, order: 2 }]), ...minimumLine(labels, minimum, metric, c)];
-    return { type: 'bar', data: { labels, datasets }, options: { ...baseOptions, plugins: { legend: legend(c), tooltip: tooltip({ title: (items: TooltipItem<'bar'>[]) => fmtDate(String(items[0]?.label)), label: (item: TooltipItem<'bar'>) => ` ${item.dataset.label}: ${fmt(item.parsed.y)}`, afterBody: (items: TooltipItem<'bar'>[]) => { const d = days[items[0]?.dataIndex ?? 0]; return d ? [metric.key === 'steps' ? (d.calories != null ? `${fmt(d.calories)} kcal` : '') : `${fmt(d.steps)} steps`, d.note ? `Note: ${d.note}` : '', reachedMinimum(d, minimum) ? 'Daily minimum reached' : 'Daily minimum missed'].filter(Boolean) : []; } }) }, scales: { x: xScale(c, { ticks: { color: c.muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, callback: function (this: Scale, value: string | number) { const d = parseDate(String(this.getLabelForValue(Number(value)))); return long ? `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` : `${d.getDate()} ${MONTHS[d.getMonth()]}`; } } }), y: yScale(c) } } } as ChartConfiguration;
+    return { type: 'bar', data: { labels, datasets }, options: { ...baseOptions, plugins: { legend: legend(c), tooltip: { enabled: false, external: dayTooltip(days, minimum) } }, scales: { x: xScale(c, { ticks: { color: c.muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, callback: function (this: Scale, value: string | number) { const d = parseDate(String(this.getLabelForValue(Number(value)))); return long ? `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` : `${d.getDate()} ${MONTHS[d.getMonth()]}`; } } }), y: yScale(c) } } } as ChartConfiguration;
   }, [rawDays, allDays, minimum, metric, c]);
   return <div className="chart tall"><canvas ref={ref} role="img" aria-label={`Daily ${metric.unit} with rolling averages`} /></div>;
 }
