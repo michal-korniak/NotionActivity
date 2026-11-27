@@ -1,0 +1,14 @@
+{
+  "name": "NotionActivity",
+  "short_name": "Activity",
+  "description": "Step and calorie statistics from your Notion activity log",
+  "lang": "en",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0f3d2a",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
