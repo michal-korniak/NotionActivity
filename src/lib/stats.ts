@@ -161,14 +161,6 @@ export function rollingAverage(days: ActivityDay[], valueByDate: Map<string, num
   });
 }
 
-export function regression(points: { x: number; y: number }[]): { slope: number; intercept: number; r: number } {
-  const mx = average(points.map((p) => p.x)), my = average(points.map((p) => p.y));
-  let sxy = 0, sxx = 0, syy = 0;
-  for (const p of points) { sxy += (p.x - mx) * (p.y - my); sxx += (p.x - mx) ** 2; syy += (p.y - my) ** 2; }
-  const slope = sxy / sxx;
-  return { slope, intercept: my - slope * mx, r: sxy / Math.sqrt(sxx * syy) };
-}
-
 export function weekStart(date: string): string {
   const d = parseDate(date);
   return isoDate(addDays(d, -weekdayIndex(d)));

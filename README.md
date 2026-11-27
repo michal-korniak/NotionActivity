@@ -28,4 +28,4 @@ Everything switches between steps and calories, and can be filtered by period (i
 - Calendar heatmap: green when the minimum was reached, orange when missed, with a tooltip per day
 - Percentiles (minimum, P5–P95, quartiles, maximum with its date, average) with a box plot and comparison to the previous period
 - Average and median by day of week, distribution, year over year (median, average, share at the minimum, P25–P75), seasonality
-- Steps vs calories correlation, top 10 days, records, devices
+- Calories burned per 1,000 steps, top 10 days, records, devices

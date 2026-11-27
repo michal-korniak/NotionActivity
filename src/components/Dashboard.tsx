@@ -7,7 +7,7 @@ import { usePref } from '../hooks/usePref';
 import { fmt, fmtDate, fmtK, fmtPct, isoDate, monthName, shortDevice } from '../lib/format';
 import { daysWithMetric, METRICS, type Metric, type MetricInfo } from '../lib/metric';
 import { average, computeStats, describeMinimum, groupBy, inRange, median, reachedMinimum, resolvePeriod, streaks, sum, weekStart, type PeriodKey, type PeriodStats } from '../lib/stats';
-import { DailyChart, HistogramChart, readChartColors, ScatterChart, SeasonChart, WeekdayChart, YearlyChart, type ChartColors } from './charts';
+import { DailyChart, HistogramChart, readChartColors, SeasonChart, WeekdayChart, YearlyChart, type ChartColors } from './charts';
 import { Heatmap } from './Heatmap';
 import { Percentiles } from './Percentiles';
 
@@ -105,7 +105,6 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
   const [customFrom, setCustomFrom] = usePref<string>('custom-from', '');
   const [customTo, setCustomTo] = usePref<string>('custom-to', '');
   const [heatYear, setHeatYear] = useState<string>('');
-  const [scatterSummary, setScatterSummary] = useState('');
   const [colors, setColors] = useState<ChartColors>(readChartColors);
 
   // The theme class is toggled in an effect of the parent, which runs after this component's effects; waiting a frame reads the new colors.
@@ -212,7 +211,6 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
               <Panel title="Year over year" hint={`median and average ${metric.unit} per day`}><YearlyChart days={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
               <Panel title="Seasonality" hint={`average ${metric.unit} by month, log scale`}><SeasonChart days={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
             </div>
-            <Panel title="Steps vs calories" hint={scatterSummary}><ScatterChart days={view.days} minimum={minimum} colors={colors} onSummary={setScatterSummary} /></Panel>
             <div className="grid2">
               <Panel title="Top 10 days" hint={`by ${metric.unit}, selected period`}><TopDays days={view.days} metric={metric} /></Panel>
               <Panel title="Records" hint={`${metric.unit}, selected period`}><Records days={view.days} minimum={minimum} metric={metric} /></Panel>

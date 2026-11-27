@@ -3,7 +3,7 @@ import type { ActivityDay, DailyMinimum } from '../types/activity';
 import { useChart } from '../hooks/useChart';
 import { fmt, fmtDate, fmtK, fmtPct, MONTHS, parseDate, shortDevice, WEEKDAYS, weekdayIndex } from '../lib/format';
 import { daysWithMetric, type MetricInfo } from '../lib/metric';
-import { average, groupBy, median, percentile, reachedMinimum, regression, rollingAverage, sum } from '../lib/stats';
+import { average, groupBy, median, percentile, reachedMinimum, rollingAverage, sum } from '../lib/stats';
 
 export interface ChartColors {
   ink: string;
@@ -203,19 +203,4 @@ export function SeasonChart({ days: rawDays, metric, colors: c }: ChartProps) {
     return { type: 'line', data: { labels: MONTHS, datasets }, options: { ...baseOptions, plugins: { legend: legend(c), tooltip: tooltip({ label: (item: TooltipItem<'line'>) => ` ${item.dataset.label}: ${fmt(item.parsed.y)} ${metric.unit}` }) }, scales: { x: xScale(c), y: { type: 'logarithmic', min, max, grid: { color: c.line }, border: { display: false }, ticks: { color: c.muted, autoSkip: false, callback: (v: string | number) => fmtK(Number(v)) }, afterBuildTicks: (axis: Scale) => { const ticks = []; for (let v = min; v <= max; v += step) ticks.push({ value: v }); axis.ticks = ticks; } } } } } as ChartConfiguration;
   }, [rawDays, metric, c]);
   return <div className="chart"><canvas ref={ref} role="img" aria-label={`Average ${metric.unit} by month for each year`} /></div>;
-}
-
-export function ScatterChart({ days, colors: c, onSummary }: Omit<ChartProps, 'metric'> & { onSummary: (text: string) => void }) {
-  const ref = useChart(() => {
-    const points = days.filter((d) => d.calories != null).map((d) => ({ x: d.steps, y: d.calories!, date: d.date }));
-    if (points.length < 3) { onSummary('not enough data'); return null; }
-    const fit = regression(points);
-    const xs = points.map((p) => p.x), minX = Math.min(...xs), maxX = Math.max(...xs);
-    onSummary(`≈ ${(fit.slope * 1000).toFixed(1)} kcal per extra 1,000 steps · r = ${fit.r.toFixed(2)}`);
-    return { type: 'scatter', data: { datasets: [
-      { label: 'Day', data: points, backgroundColor: alpha(c.accent, 0.4), pointRadius: 3, pointHoverRadius: 5 },
-      { type: 'line', label: 'Trend', data: [{ x: minX, y: fit.intercept + fit.slope * minX }, { x: maxX, y: fit.intercept + fit.slope * maxX }], borderColor: c.warm, borderWidth: 2, pointRadius: 0 },
-    ] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: legend(c, false), tooltip: tooltip({ label: (item: TooltipItem<'scatter'>) => { const raw = item.raw as { x: number; y: number; date?: string }; return raw.date ? ` ${fmtDate(raw.date)}: ${fmt(raw.x)} steps, ${fmt(raw.y)} kcal` : ' Trend'; } }) }, scales: { x: { type: 'linear', title: { display: true, text: 'Steps', color: c.muted }, ticks: { color: c.muted, callback: (v: string | number) => fmtK(Number(v)), maxTicksLimit: 7 }, grid: { color: c.line }, border: { display: false } }, y: { title: { display: true, text: 'kcal', color: c.muted }, ticks: { color: c.muted, maxTicksLimit: 6 }, grid: { color: c.line }, border: { display: false } } } } } as ChartConfiguration;
-  }, [days, c]);
-  return <div className="chart"><canvas ref={ref} role="img" aria-label="Steps against calories with a trend line" /></div>;
 }
