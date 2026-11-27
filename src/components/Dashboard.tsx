@@ -19,6 +19,7 @@ interface DashboardProps {
 
 const LATEST_DEVICE = 'latest';
 const ALL_DEVICES = 'all';
+const MEDIAN_WINDOWS = [7, 30, 90];
 const STEP_OPTIONS =[0, ...Array.from({ length: 15 }, (_, i) => (i + 2) * 1000)];
 const CALORIE_OPTIONS = [0, ...Array.from({ length: 15 }, (_, i) => (i + 2) * 50)];
 
@@ -105,6 +106,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
   const [periodKey, setPeriodKey] = usePref<string>('period', 'last365');
   const [devicePref, setDevice] = usePref<string>('device-choice', LATEST_DEVICE);
   const [metricKey, setMetricKey] = usePref<string>('metric', 'steps');
+  const [medianWindow, setMedianWindow] = usePref<number>('median-window', 30);
   const [minimumSteps, setMinimumSteps] = usePref<number>('minimum-steps', 6000);
   const [minimumCalories, setMinimumCalories] = usePref<number>('minimum-calories', 300);
   const [customFrom, setCustomFrom] = usePref<string>('custom-from', '');
@@ -200,7 +202,10 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
                 : <Kpi label="Average steps" value={fmt(stats.averageSteps)}>{Number.isNaN(stats.caloriesPer1k) ? '—' : stats.caloriesPer1k.toFixed(1)} kcal per 1,000 steps{previous ? <> · <Delta now={stats.averageSteps} before={previous.averageSteps} compact /></> : ''}</Kpi>}
             </section>
 
-            <Panel title={`Daily ${metric.unit}`} hint={view.days.length <= 120 ? 'green bars reached the daily minimum, orange missed it' : 'daily values with 7-day and 30-day rolling averages'}><DailyChart days={view.days} allDays={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
+            <Panel title={`Daily ${metric.unit}`} hint={view.days.length <= 90 ? 'daily values with the trend line' : `click ${metric.label} in the legend to show daily values`}>
+              <DailyChart days={view.days} allDays={all} minimum={minimum} metric={metric} colors={colors} medianWindow={MEDIAN_WINDOWS.includes(medianWindow) ? medianWindow : 30} />
+              <div className="chart-foot"><label className="inline-field">Trend<select value={medianWindow} onChange={(e) => setMedianWindow(Number(e.target.value))}>{MEDIAN_WINDOWS.map((w) => <option key={w} value={w}>{w}-day median</option>)}</select></label></div>
+            </Panel>
 
             <Heatmap days={all} minimum={minimum} metric={metric} range={view.period} />
 
@@ -212,7 +217,7 @@ export function Dashboard({ controller, theme, onToggleTheme }: DashboardProps) 
             </div>
             <div className="grid2">
               <Panel title="Year over year" hint={`median and average ${metric.unit} per day`}><YearlyChart days={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
-              <Panel title="Seasonality" hint={`average ${metric.unit} by month, log scale`}><SeasonChart days={all} minimum={minimum} metric={metric} colors={colors} /></Panel>
+              <Panel title="Seasonality" hint={`average ${metric.unit} by month, log scale`}><SeasonChart days={all} minimum={minimum} metric={metric} colors={colors} highlightYear={String(view.period.end.getFullYear())} /></Panel>
             </div>
             <div className="grid2">
               <Panel title="Top 10 days" hint={`by ${metric.unit}, selected period`}><TopDays days={view.days} metric={metric} /></Panel>

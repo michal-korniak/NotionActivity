@@ -156,12 +156,19 @@ export function streaks(days: ActivityDay[], minimum: DailyMinimum): { longest: 
   return { longest, current: run && run.end === days[days.length - 1]?.date ? run : { length: 0 } };
 }
 
-export function rollingAverage(days: ActivityDay[], valueByDate: Map<string, number>, window: number): (number | null)[] {
+// The window is the last `window` days that have data, so a missing entry does not shrink it; it looks back at most twice as far so a long gap is not bridged.
+export function trailingWindowDates(date: string, valueByDate: Map<string, number>, window: number): string[] {
+  const start = parseDate(date);
+  const dates: string[] = [];
+  for (let i = 0; i < window * 2 && dates.length < window; i++) { const d = isoDate(addDays(start, -i)); if (valueByDate.has(d)) dates.push(d); }
+  return dates;
+}
+
+// Median rather than mean so that single outlier days (cycling, hikes) do not lift the line for the whole window.
+export function rollingMedian(days: ActivityDay[], valueByDate: Map<string, number>, window: number): (number | null)[] {
   return days.map((day) => {
-    const date = parseDate(day.date);
-    const values: number[] = [];
-    for (let i = 0; i < window; i++) { const v = valueByDate.get(isoDate(addDays(date, -i))); if (v != null) values.push(v); }
-    return values.length ? Math.round(average(values)) : null;
+    const values = trailingWindowDates(day.date, valueByDate, window).map((d) => valueByDate.get(d)!);
+    return values.length ? Math.round(median(values)) : null;
   });
 }
 
