@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { importActivity, type ActivityImport } from '../lib/notion/notionActivity';
 import { notionSettings, parseDatabaseId } from '../lib/notion/notionSettings';
 
@@ -22,7 +22,7 @@ export interface ActivityController {
   disconnect: () => void;
 }
 
-// The last import is kept in the browser so the dashboard opens at once; a fresh copy is then fetched from Notion.
+// The last import is kept in the browser and shown on open; Notion is only queried when connecting or on a manual refresh.
 export function useActivity(): ActivityController {
   const [data, setData] = useState<ActivityImport | null>(readCache);
   const [loading, setLoading] = useState<string | null>(null);
@@ -63,8 +63,6 @@ export function useActivity(): ActivityController {
   }, [load]);
 
   const disconnect = useCallback(() => { notionSettings.forgetToken(); writeCache(null); setData(null); setConnected(false); }, []);
-
-  useEffect(() => { if (connected) void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return { data, loading, error, connected, connect, refresh, disconnect };
 }

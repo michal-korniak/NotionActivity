@@ -1,6 +1,6 @@
 # NotionActivity
 
-Step and calorie statistics from the Notion database **Aktywność**, read live from the Notion API in the browser. Same setup as NotionFamilyTree: Vite + React + TypeScript + Tailwind, the token and database link are entered on the start screen and kept only in the browser's localStorage, and the last import is cached there so the dashboard opens at once.
+Step and calorie statistics from the Notion database **Aktywność**, read live from the Notion API in the browser. Same setup as NotionFamilyTree: Vite + React + TypeScript + Tailwind, the token and database link are entered on the start screen and kept only in the browser's localStorage, and the last import is cached there. Notion is queried only when connecting and when you press the refresh button; opening the page shows the cached data.
 
 ## Running
 
